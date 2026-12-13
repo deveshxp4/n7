@@ -1,0 +1,2 @@
+MapReduce (a) vs pandas: 220 countries, max abs diff 0.005 Mt -> OK
+Pig top 10 vs pandas: OK

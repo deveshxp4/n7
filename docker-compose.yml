@@ -1,0 +1,14 @@
+services:
+  n7:
+    build: .
+    image: n7-bigdata
+    container_name: n7
+    hostname: localhost
+    ports:
+      - "50070:50070"   # HDFS NameNode UI
+      - "8088:8088"     # YARN ResourceManager UI
+    volumes:
+      - ./output:/project/output   # results, charts, logs appear here
+      - hdfsdata:/data             # HDFS blocks + Hive metastore survive restarts
+volumes:
+  hdfsdata:

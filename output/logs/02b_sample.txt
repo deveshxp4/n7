@@ -1,0 +1,5 @@
+Afghanistan|1980	0.2732
+Afghanistan|1981	0.2628
+Afghanistan|1982	0.2576
+Afghanistan|1983	0.2476
+Afghanistan|1984	0.2775

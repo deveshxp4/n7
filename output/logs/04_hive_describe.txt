@@ -1,0 +1,157 @@
+co2_csv
+co2_orc
+energy_csv
+energy_orc
+joined_dec
+rank_pc_by_year
+rank_ren_gain
+# col_name            	data_type           	comment             
+	 	 
+country             	string              	                    
+year                	int                 	                    
+iso_code            	string              	                    
+population          	double              	                    
+gdp                 	double              	                    
+co2                 	double              	                    
+co2_per_capita      	double              	                    
+	 	 
+# Detailed Table Information	 	 
+Database:           	n7                  	 
+Owner:              	root                	 
+CreateTime:         	Sun Dec 13 13:13:46 UTC 2026	 
+LastAccessTime:     	UNKNOWN             	 
+Retention:          	0                   	 
+Location:           	hdfs://localhost:9000/user/hive/warehouse/n7.db/co2_orc	 
+Table Type:         	MANAGED_TABLE       	 
+Table Parameters:	 	 
+	COLUMN_STATS_ACCURATE	{\"BASIC_STATS\":\"true\"}
+	numFiles            	1                   
+	numRows             	56269               
+	rawDataSize         	11232811            
+	totalSize           	430193              
+	transient_lastDdlTime	1797167626          
+	 	 
+# Storage Information	 	 
+SerDe Library:      	org.apache.hadoop.hive.ql.io.orc.OrcSerde	 
+InputFormat:        	org.apache.hadoop.hive.ql.io.orc.OrcInputFormat	 
+OutputFormat:       	org.apache.hadoop.hive.ql.io.orc.OrcOutputFormat	 
+Compressed:         	No                  	 
+Num Buckets:        	-1                  	 
+Bucket Columns:     	[]                  	 
+Sort Columns:       	[]                  	 
+Storage Desc Params:	 	 
+	serialization.format	1                   
+# col_name            	data_type           	comment             
+	 	 
+country             	string              	                    
+year                	int                 	                    
+iso_code            	string              	                    
+primary_energy      	double              	                    
+ren_share_energy    	double              	                    
+ren_share_elec      	double              	                    
+fossil_share        	double              	                    
+coal_share          	double              	                    
+oil_share           	double              	                    
+gas_share           	double              	                    
+nuclear_share       	double              	                    
+hydro_share         	double              	                    
+solar_share         	double              	                    
+wind_share          	double              	                    
+biofuel_share       	double              	                    
+other_ren_share     	double              	                    
+	 	 
+# Detailed Table Information	 	 
+Database:           	n7                  	 
+Owner:              	root                	 
+CreateTime:         	Sun Dec 13 13:14:02 UTC 2026	 
+LastAccessTime:     	UNKNOWN             	 
+Retention:          	0                   	 
+Location:           	hdfs://localhost:9000/user/hive/warehouse/n7.db/energy_orc	 
+Table Type:         	MANAGED_TABLE       	 
+Table Parameters:	 	 
+	COLUMN_STATS_ACCURATE	{\"BASIC_STATS\":\"true\"}
+	numFiles            	1                   
+	numRows             	23377               
+	rawDataSize         	5031736             
+	totalSize           	261037              
+	transient_lastDdlTime	1797167642          
+	 	 
+# Storage Information	 	 
+SerDe Library:      	org.apache.hadoop.hive.ql.io.orc.OrcSerde	 
+InputFormat:        	org.apache.hadoop.hive.ql.io.orc.OrcInputFormat	 
+OutputFormat:       	org.apache.hadoop.hive.ql.io.orc.OrcOutputFormat	 
+Compressed:         	No                  	 
+Num Buckets:        	-1                  	 
+Bucket Columns:     	[]                  	 
+Sort Columns:       	[]                  	 
+Storage Desc Params:	 	 
+	serialization.format	1                   
+# col_name            	data_type           	comment             
+	 	 
+country             	string              	                    
+year                	int                 	                    
+iso_code            	string              	                    
+population          	double              	                    
+gdp                 	double              	                    
+co2                 	double              	                    
+co2_per_capita      	double              	                    
+primary_energy      	double              	                    
+ren_share_energy    	double              	                    
+ren_share_elec      	double              	                    
+fossil_share        	double              	                    
+coal_share          	double              	                    
+oil_share           	double              	                    
+gas_share           	double              	                    
+nuclear_share       	double              	                    
+hydro_share         	double              	                    
+solar_share         	double              	                    
+wind_share          	double              	                    
+biofuel_share       	double              	                    
+other_ren_share     	double              	                    
+	 	 
+# Partition Information	 	 
+# col_name            	data_type           	comment             
+	 	 
+decade              	int                 	                    
+	 	 
+# Detailed Table Information	 	 
+Database:           	n7                  	 
+Owner:              	root                	 
+CreateTime:         	Sun Dec 13 13:14:02 UTC 2026	 
+LastAccessTime:     	UNKNOWN             	 
+Retention:          	0                   	 
+Location:           	hdfs://localhost:9000/n7/hive/joined_dec	 
+Table Type:         	EXTERNAL_TABLE      	 
+Table Parameters:	 	 
+	COLUMN_STATS_ACCURATE	{\"BASIC_STATS\":\"true\"}
+	EXTERNAL            	TRUE                
+	numFiles            	13                  
+	numPartitions       	13                  
+	numRows             	16803               
+	rawDataSize         	4054371             
+	totalSize           	507862              
+	transient_lastDdlTime	1797167642          
+	 	 
+# Storage Information	 	 
+SerDe Library:      	org.apache.hadoop.hive.ql.io.orc.OrcSerde	 
+InputFormat:        	org.apache.hadoop.hive.ql.io.orc.OrcInputFormat	 
+OutputFormat:       	org.apache.hadoop.hive.ql.io.orc.OrcOutputFormat	 
+Compressed:         	No                  	 
+Num Buckets:        	-1                  	 
+Bucket Columns:     	[]                  	 
+Sort Columns:       	[]                  	 
+Storage Desc Params:	 	 
+	serialization.format	1                   
+decade=1900
+decade=1910
+decade=1920
+decade=1930
+decade=1940
+decade=1950
+decade=1960
+decade=1970
+decade=1980
+decade=1990
+decade=2000
+decade=2010
+decade=2020

@@ -1,0 +1,98 @@
+SLF4J: Class path contains multiple SLF4J bindings.
+SLF4J: Found binding in [jar:file:/opt/hive/lib/log4j-slf4j-impl-2.6.2.jar!/org/slf4j/impl/StaticLoggerBinder.class]
+SLF4J: Found binding in [jar:file:/opt/hadoop/share/hadoop/common/lib/slf4j-reload4j-1.7.36.jar!/org/slf4j/impl/StaticLoggerBinder.class]
+SLF4J: See http://www.slf4j.org/codes.html#multiple_bindings for an explanation.
+SLF4J: Actual binding is of type [org.apache.logging.slf4j.Log4jLoggerFactory]
+
+Logging initialized using configuration in jar:file:/opt/hive/lib/hive-common-2.3.9.jar!/hive-log4j2.properties Async: true
+OK
+Time taken: 3.74 seconds
+OK
+Time taken: 0.021 seconds
+OK
+Time taken: 0.211 seconds
+OK
+Time taken: 0.042 seconds
+WARNING: Hive-on-MR is deprecated in Hive 2 and may not be available in the future versions. Consider using a different execution engine (i.e. spark, tez) or using Hive 1.X releases.
+Query ID = root_20261213131332_4267f04b-c18f-46a0-8d13-1f0cbc6e9b9f
+Total jobs = 1
+Launching Job 1 out of 1
+Number of reduce tasks is set to 0 since there's no reduce operator
+Starting Job = job_1797167351823_0007, Tracking URL = http://localhost:8088/proxy/application_1797167351823_0007/
+Kill Command = /opt/hadoop/bin/hadoop job  -kill job_1797167351823_0007
+Hadoop job information for Stage-1: number of mappers: 1; number of reducers: 0
+2026-12-13 13:13:39,265 Stage-1 map = 0%,  reduce = 0%
+2026-12-13 13:13:44,481 Stage-1 map = 100%,  reduce = 0%, Cumulative CPU 2.38 sec
+MapReduce Total cumulative CPU time: 2 seconds 380 msec
+Ended Job = job_1797167351823_0007
+Stage-4 is selected by condition resolver.
+Stage-3 is filtered out by condition resolver.
+Stage-5 is filtered out by condition resolver.
+Moving data to directory hdfs://localhost:9000/user/hive/warehouse/n7.db/.hive-staging_hive_2026-12-13_13-13-32_016_4335192185080304984-1/-ext-10002
+Moving data to directory hdfs://localhost:9000/user/hive/warehouse/n7.db/co2_orc
+MapReduce Jobs Launched: 
+Stage-Stage-1: Map: 1   Cumulative CPU: 2.38 sec   HDFS Read: 2215531 HDFS Write: 430268 SUCCESS
+Total MapReduce CPU Time Spent: 2 seconds 380 msec
+OK
+Time taken: 14.904 seconds
+WARNING: Hive-on-MR is deprecated in Hive 2 and may not be available in the future versions. Consider using a different execution engine (i.e. spark, tez) or using Hive 1.X releases.
+Query ID = root_20261213131346_6d587d56-aeea-4729-b0c1-b52e3beab2f6
+Total jobs = 1
+Launching Job 1 out of 1
+Number of reduce tasks is set to 0 since there's no reduce operator
+Starting Job = job_1797167351823_0008, Tracking URL = http://localhost:8088/proxy/application_1797167351823_0008/
+Kill Command = /opt/hadoop/bin/hadoop job  -kill job_1797167351823_0008
+Hadoop job information for Stage-1: number of mappers: 1; number of reducers: 0
+2026-12-13 13:13:55,899 Stage-1 map = 0%,  reduce = 0%
+2026-12-13 13:13:59,985 Stage-1 map = 100%,  reduce = 0%, Cumulative CPU 1.8 sec
+MapReduce Total cumulative CPU time: 1 seconds 800 msec
+Ended Job = job_1797167351823_0008
+Stage-4 is selected by condition resolver.
+Stage-3 is filtered out by condition resolver.
+Stage-5 is filtered out by condition resolver.
+Moving data to directory hdfs://localhost:9000/user/hive/warehouse/n7.db/.hive-staging_hive_2026-12-13_13-13-46_924_413831750738613503-1/-ext-10002
+Moving data to directory hdfs://localhost:9000/user/hive/warehouse/n7.db/energy_orc
+MapReduce Jobs Launched: 
+Stage-Stage-1: Map: 1   Cumulative CPU: 1.8 sec   HDFS Read: 1233191 HDFS Write: 261114 SUCCESS
+Total MapReduce CPU Time Spent: 1 seconds 800 msec
+OK
+Time taken: 15.227 seconds
+OK
+Time taken: 0.038 seconds
+WARNING: Hive-on-MR is deprecated in Hive 2 and may not be available in the future versions. Consider using a different execution engine (i.e. spark, tez) or using Hive 1.X releases.
+Query ID = root_20261213131402_42acfcf8-d7ac-413b-9c7b-ab35d43f717d
+Total jobs = 1
+SLF4J: Class path contains multiple SLF4J bindings.
+SLF4J: Found binding in [jar:file:/opt/hive/lib/log4j-slf4j-impl-2.6.2.jar!/org/slf4j/impl/StaticLoggerBinder.class]
+SLF4J: Found binding in [jar:file:/opt/hadoop/share/hadoop/common/lib/slf4j-reload4j-1.7.36.jar!/org/slf4j/impl/StaticLoggerBinder.class]
+SLF4J: See http://www.slf4j.org/codes.html#multiple_bindings for an explanation.
+SLF4J: Actual binding is of type [org.apache.logging.slf4j.Log4jLoggerFactory]
+2026-12-13 13:14:08	Starting to launch local task to process map join;	maximum memory = 477626368
+2026-12-13 13:14:09	Dump the side-table for tag: 1 with group count: 23377 into file: file:/tmp/root/60cb42cf-70a7-4e37-9d35-af6ca949e1dc/hive_2026-12-13_13-14-02_192_5137722945066634873-1/-local-10002/HashTable-Stage-4/MapJoin-mapfile01--.hashtable
+2026-12-13 13:14:09	Uploaded 1 File to: file:/tmp/root/60cb42cf-70a7-4e37-9d35-af6ca949e1dc/hive_2026-12-13_13-14-02_192_5137722945066634873-1/-local-10002/HashTable-Stage-4/MapJoin-mapfile01--.hashtable (1527396 bytes)
+2026-12-13 13:14:09	End of local task; Time Taken: 1.022 sec.
+Execution completed successfully
+MapredLocal task succeeded
+Launching Job 1 out of 1
+Number of reduce tasks is set to 0 since there's no reduce operator
+Starting Job = job_1797167351823_0009, Tracking URL = http://localhost:8088/proxy/application_1797167351823_0009/
+Kill Command = /opt/hadoop/bin/hadoop job  -kill job_1797167351823_0009
+Hadoop job information for Stage-4: number of mappers: 1; number of reducers: 0
+2026-12-13 13:14:16,689 Stage-4 map = 0%,  reduce = 0%
+2026-12-13 13:14:26,851 Stage-4 map = 100%,  reduce = 0%, Cumulative CPU 5.84 sec
+MapReduce Total cumulative CPU time: 5 seconds 840 msec
+Ended Job = job_1797167351823_0009
+Loading data to table n7.joined_dec partition (decade=null)
+
+
+	 Time taken to load dynamic partitions: 0.378 seconds
+	 Time taken for adding to write entity : 0.001 seconds
+MapReduce Jobs Launched: 
+Stage-Stage-4: Map: 1   Cumulative CPU: 5.84 sec   HDFS Read: 457676 HDFS Write: 508542 SUCCESS
+Total MapReduce CPU Time Spent: 5 seconds 840 msec
+OK
+Time taken: 27.287 seconds
+OK
+Time taken: 0.194 seconds
+OK
+Time taken: 0.095 seconds

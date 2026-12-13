@@ -1,0 +1,4 @@
+drwxr-xr-x   - root supergroup          0 2026-12-13 13:09 /n7/raw/co2
+-rw-r--r--   1 root supergroup    2211146 2026-12-13 13:09 /n7/raw/co2/co2.csv
+drwxr-xr-x   - root supergroup          0 2026-12-13 13:09 /n7/raw/energy
+-rw-r--r--   1 root supergroup    1226955 2026-12-13 13:09 /n7/raw/energy/energy.csv

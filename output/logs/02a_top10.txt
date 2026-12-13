@@ -1,0 +1,10 @@
+United States	439343.33
+China	298480.39
+Russia	123573.63
+Germany	96099.88
+United Kingdom	80661.90
+Japan	71266.98
+India	69189.53
+France	40376.34
+Canada	36257.69
+Ukraine	31090.25
