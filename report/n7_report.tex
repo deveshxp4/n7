@@ -1,0 +1,401 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath}
+\usepackage{graphicx,booktabs,xcolor,listings,caption,float,fancyhdr,hyperref,array,tikz,microtype}
+\usetikzlibrary{positioning,arrows.meta}
+\hypersetup{colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black}
+\pagestyle{fancy}\fancyhf{}\rhead{N7: Energy Mix and CO$_2$}\lhead{Devesh Patil}\cfoot{\thepage}
+\setlength{\parindent}{0pt}\setlength{\parskip}{6pt}
+\captionsetup{font=small,labelfont=bf}
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,frame=single,backgroundcolor=\color{gray!8},
+  keywordstyle=\color{blue!60!black},commentstyle=\color{green!40!black},columns=fullflexible,tabsize=2}
+
+% ---- Figure helpers: show the real image if the file exists, otherwise a named placeholder box ----
+% Put chart PNGs in charts/ and screenshots in shots/ next to this file; no other edit is needed.
+\newcommand{\chart}[3][0.95]{\begin{figure}[H]\centering
+  \IfFileExists{charts/#2}{\includegraphics[width=#1\textwidth]{charts/#2}}%
+  {\fbox{\parbox[c][5.5cm][c]{0.85\textwidth}{\centering\textbf{[Insert chart]}\\\texttt{\detokenize{charts/#2}}}}}%
+  \caption{#3}\end{figure}}
+\newcommand{\shot}[3][0.95]{\begin{figure}[H]\centering
+  \IfFileExists{shots/#2}{\includegraphics[width=#1\textwidth]{shots/#2}}%
+  {\fbox{\parbox[c][4cm][c]{0.85\textwidth}{\centering\textbf{[Insert screenshot]}\\\texttt{\detokenize{shots/#2}}}}}%
+  \caption{#3}\end{figure}}
+
+\begin{document}
+\begin{titlepage}\centering\vspace*{2cm}
+{\Large MIT Academy of Engineering, Pune}\\[0.4cm]
+{\large Department of Electronics and Telecommunication Engineering}\\[2.5cm]
+{\Huge\bfseries Energy Mix and CO$_2$ Emissions\\[0.3cm]\Large A Big Data Comparison of Countries\\using Hadoop, MapReduce, Pig and Hive}\\[1.2cm]
+{\large MDM Project, Problem N7}\\[2.5cm]
+\begin{tabular}{rl}
+\textbf{Student:} & Devesh Patil\\
+\textbf{PRN:} & 202301070166\\
+\textbf{Class:} & TY B.Tech, Division B\\
+\textbf{Guide:} & \rule{5cm}{0.4pt}\\
+\textbf{Date:} & December 2026
+\end{tabular}
+\vfill\end{titlepage}
+
+\tableofcontents\newpage
+
+\begin{abstract}
+An energy advisory body wants to compare countries on their energy mix and CO$_2$ emissions. Using two open datasets from Our World in Data (OWID), one on CO$_2$ and one on energy, this project builds a pipeline on the Hadoop ecosystem: files are uploaded to HDFS and converted to ORC, two MapReduce jobs compute total CO$_2$ per country and CO$_2$ per unit of energy, a Pig script removes regional aggregates and computes ten-year average emissions per person for the ten largest emitters, and Hive tables partitioned by decade provide rankings of renewable-share growth and CO$_2$ per person. Six charts answer five questions. The main findings are that China, the United States and India are the three largest annual emitters while Gulf states lead per person; India's energy mix is still 90\% fossil, with coal at 57\%; Denmark, Portugal and Germany gained the most renewable share since 2000; CO$_2$ per person and GDP per person are strongly related (log-log $r\approx0.91$); and hydro-rich countries lead in renewable electricity.
+\end{abstract}
+
+\section{Introduction}
+\subsection{Problem statement}
+An energy advisory body wants to compare countries on energy mix and CO$_2$ emissions. The task is to process the two datasets with the Hadoop toolchain and answer five questions:
+\begin{enumerate}
+\item Which 10 countries emit the most CO$_2$ in total and per person?
+\item How is India's energy mix changing?
+\item Which countries have cut CO$_2$ per person the most since 2000?
+\item What is the relation between GDP per person and CO$_2$ per person?
+\item Which countries get the highest share of electricity from renewables?
+\end{enumerate}
+\subsection{Objectives}
+Upload both files to HDFS and convert them to ORC; implement MapReduce jobs for total CO$_2$ and for a join with CO$_2$ per unit of energy; use Pig to remove regional totals and compute a ten-year average; use Hive external tables, a join and decade partitions for rankings; and present the answers as charts.
+
+\section{Datasets}
+Both files come from the OWID repositories \texttt{owid/co2-data} and \texttt{owid/energy-data} and are joined on \texttt{country} and \texttt{year}.
+\begin{table}[H]\centering\small
+\begin{tabular}{@{}lp{5.2cm}p{5.2cm}@{}}\toprule
+ & \texttt{owid-co2-data.csv} & \texttt{owid-energy-data.csv}\\\midrule
+Rows $\times$ columns & 56{,}269 $\times$ 79 & 23{,}377 $\times$ 130\\
+Years covered & 1750 to 2025 & 1900 to 2025\\
+Fields used & population, gdp, co2, co2\_per\_capita & primary energy, renewable and per-source shares\\
+Key & country, year, iso\_code & country, year, iso\_code\\\bottomrule
+\end{tabular}
+\caption{Input datasets.}
+\end{table}
+\textbf{Units.} \texttt{co2} is in million tonnes (Mt), primary energy in terawatt-hours (TWh), shares in percent, GDP in international dollars. Because 1 Mt per TWh equals 1 kg per kWh, dividing \texttt{co2} by primary energy gives kg CO$_2$ per kWh of primary energy directly.
+
+\textbf{Regional aggregates.} The files mix countries with aggregates such as World, Asia, or EU. Aggregates have a blank \texttt{iso\_code} or one starting with \texttt{OWID\_}. Only real countries and territories with an ISO code (223 in the CO$_2$ file) were kept for all rankings. \textbf{Latest year.} Energy data is complete up to 2023, so 2023 is used as the latest year for energy-based results.
+
+\section{System Design and Environment}
+The whole stack runs inside one Docker container in pseudo-distributed mode (one node running both HDFS and YARN), which makes the experiment reproducible.
+\begin{table}[H]\centering\small
+\begin{tabular}{@{}ll@{}}\toprule
+Component & Version / role\\\midrule
+Hadoop & 2.10.2, HDFS (replication 1) and YARN\\
+Hadoop Streaming & Python 3 mappers and reducers\\
+Apache Pig & 0.17.0, MapReduce mode\\
+Apache Hive & 2.3.9, MR engine, Derby metastore, ORC storage\\
+Python & pandas, matplotlib for verification and charts\\\bottomrule
+\end{tabular}
+\caption{Software environment.}
+\end{table}
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}[node distance=0.55cm,every node/.style={draw,rounded corners,align=center,font=\footnotesize,minimum height=1cm,minimum width=2.4cm,fill=blue!6}]
+\node (a) {OWID CSVs\\(co2, energy)};
+\node[right=of a] (b) {Trim columns\\(prep.py)};
+\node[right=of b] (c) {HDFS\\/n7/raw};
+\node[below=0.8cm of a] (e) {MapReduce\\(a) and (b)};
+\node[right=of e] (f) {Pig\\top 10, 10-yr avg};
+\node[right=of f] (g) {Hive: ORC, join,\\decade partitions,\\rankings};
+\node[below=0.8cm of f,fill=green!8] (h) {Charts and report\\(matplotlib)};
+\draw[-{Stealth}] (a)--(b);\draw[-{Stealth}] (b)--(c);
+\draw[-{Stealth}] (c.south)--++(0,-0.4)-|(g.north);
+\draw[-{Stealth}] (c.south west)--++(0,-0.4)-|(f.north);
+\draw[-{Stealth}] (c.south west)++(-0.3,0)--++(0,-0.4)-|(e.north);
+\draw[-{Stealth}] (e.south)|-(h.west);\draw[-{Stealth}] (f)--(h);\draw[-{Stealth}] (g.south)|-(h.east);
+\end{tikzpicture}
+\caption{Pipeline overview.}
+\end{figure}
+
+\section{Methodology}
+\subsection{Step 0: Data preparation}
+Both CSVs are very wide (79 and 130 columns), so \texttt{prep.py} keeps only the needed columns and writes header-less files, which keeps the Streaming and Hive parsers simple. For CO$_2$ these are country, year, iso\_code, population, gdp, co2 and co2\_per\_capita. For energy these are country, year, iso\_code, primary energy consumption, renewable share of energy and of electricity, and the shares of fossil, coal, oil, gas, nuclear, hydro, solar, wind, biofuel and other renewables. No country name contains a comma, so plain comma-delimited parsing is safe.
+
+\subsection{Step 1: Upload to HDFS and convert to ORC}
+The trimmed files were placed in \texttt{/n7/raw/co2} and \texttt{/n7/raw/energy} with \texttt{hdfs dfs -put}. In Hive, external tables \texttt{co2\_csv} and \texttt{energy\_csv} were defined over these directories, and ORC copies were created with \texttt{CREATE TABLE ... STORED AS ORC AS SELECT}. ORC is a columnar, compressed format, which reduces storage and speeds up column-selective queries.
+\shot{s1_hdfs_listing.png}{Files uploaded to HDFS (\texttt{hdfs dfs -ls -R /n7/raw}).}
+\shot{s2_orc_describe.png}{\texttt{DESCRIBE FORMATTED co2\_orc}, showing the ORC SerDe, input and output formats.}
+
+\subsection{Step 2: MapReduce}
+Both jobs use Hadoop Streaming with Python scripts (Appendix~\ref{app:code}).
+
+\textbf{(a) Total CO$_2$ per country.} The mapper skips regional rows (blank or \texttt{OWID\_} iso code) and empty CO$_2$ values and emits \texttt{country $\to$ co2}. The framework sorts by key and the reducer sums all years for each country.
+
+\textbf{(b) Join and CO$_2$ per unit of energy.} A reduce-side join is used. The mapper reads both files, tags each record by its source file (\texttt{C} for CO$_2$, \texttt{E} for energy) and emits the composite key \texttt{country|year}. All records with the same key reach the same reducer, which pairs the CO$_2$ value with the energy value and outputs CO$_2$/energy in kg per kWh. Rows missing either value produce no output, which gave 9{,}806 country-year results.
+\shot{s3_mr_a.png}{MapReduce job (a) completing, with the top of the output.}
+\shot{s4_mr_b.png}{MapReduce job (b) completing, with sample output.}
+
+\subsection{Step 3: Pig}
+\texttt{top10.pig} loads the CO$_2$ file, removes regional totals using \texttt{iso\_code}, restricts to the ten years 2014 to 2023, groups by country, computes the total CO$_2$ and the average CO$_2$ per person, orders by total and keeps the top ten. The ten-year window ends in 2023 to align with the energy data.
+\shot{s5_pig.png}{Pig script execution and its output.}
+
+\subsection{Step 4: Hive}
+The ORC tables were joined on country and year into \texttt{joined\_dec}, an external ORC table partitioned by decade (computed as $\lfloor \text{year}/10\rfloor\times10$) using dynamic partitioning; 13 partitions from 1900 to 2020 resulted, holding 16{,}803 joined country-year rows after regional aggregates were removed. Two views implement the required rankings:
+\begin{itemize}
+\item \texttt{rank\_ren\_gain}: ranks countries by the increase in the renewable share of primary energy between 2000 and 2023 using \texttt{RANK() OVER (ORDER BY gain DESC)}.
+\item \texttt{rank\_pc\_by\_year}: ranks countries by CO$_2$ per person within each year using \texttt{RANK() OVER (PARTITION BY year ORDER BY co2\_per\_capita DESC)}.
+\end{itemize}
+Further queries in \texttt{hive/queries/} produce the data for questions 1 to 5.
+\shot{s6_hive_partitions.png}{Partitions of \texttt{joined\_dec} and ORC files in HDFS.}
+\shot{s7_hive_ranking.png}{Output of the renewable-share gain ranking.}
+\shot{s8_yarn_ui.png}{YARN ResourceManager showing the completed MapReduce, Pig and Hive jobs.}
+
+\subsection{Step 5: Verification and charts}
+\texttt{verify.py} recomputes the MapReduce totals and the Pig top ten independently with pandas and confirms they match (maximum difference 0.01 Mt, from rounding). \texttt{charts.py} draws the charts from the cluster outputs.
+\shot{s9_verify.png}{Verification output.}
+
+\section{Results and Discussion}
+\subsection{Q1. Which 10 countries emit the most CO$_2$ in total and per person?}
+\textbf{Total emissions.} Counting all years from 1750 to 2025 (MapReduce job a), the United States leads, followed by China and Russia. For emissions in a single recent year (2023), China is far ahead.
+\begin{table}[H]\centering\small
+\begin{tabular}{@{}rlrlr@{}}\toprule
+\multicolumn{2}{c}{Cumulative, 1750 to 2025} & & \multicolumn{2}{c}{Annual, 2023}\\
+\# & Country & Gt CO$_2$ & Country & Mt CO$_2$\\\midrule
+1 & United States & 439.3 & China & 12{,}303\\
+2 & China & 298.5 & United States & 4{,}924\\
+3 & Russia & 123.6 & India & 3{,}049\\
+4 & Germany & 96.1 & Russia & 1{,}734\\
+5 & United Kingdom & 80.7 & Japan & 986\\
+6 & Japan & 71.3 & Iran & 821\\
+7 & India & 69.2 & Indonesia & 743\\
+8 & France & 40.4 & Saudi Arabia & 613\\
+9 & Canada & 36.3 & Germany & 591\\
+10 & Ukraine & 31.1 & South Korea & 589\\\bottomrule
+\end{tabular}
+\caption{Top 10 emitters, cumulative and in 2023.}
+\end{table}
+\textbf{Per person.} Per-person rankings are dominated by small, oil- and gas-rich states, so countries under one million people were excluded to avoid ranking micro-states.
+\begin{table}[H]\centering\small
+\begin{tabular}{@{}rlr@{\hspace{2cm}}rlr@{}}\toprule
+\# & Country (2023) & t/person & \# & Country (Pig, 10-yr avg) & t/person\\\midrule
+1 & Qatar & 32.8 & 1 & China & 7.6\\
+2 & Bahrain & 24.9 & 2 & United States & 15.4\\
+3 & Kuwait & 22.1 & 3 & India & 1.8\\
+4 & Trinidad and Tobago & 21.4 & 4 & Russia & 11.5\\
+5 & United Arab Emirates & 21.1 & 5 & Japan & 8.9\\
+6 & Saudi Arabia & 18.4 & 6 & Germany & 8.7\\
+7 & Oman & 16.1 & 7 & Iran & 8.3\\
+8 & Australia & 14.6 & 8 & South Korea & 12.2\\
+9 & United States & 14.3 & 9 & Saudi Arabia & 20.2\\
+10 & Kazakhstan & 14.1 & 10 & Indonesia & 2.3\\\bottomrule
+\end{tabular}
+\caption{Left: top 10 by CO$_2$ per person in 2023. Right: Pig result, the top 10 emitters of 2014 to 2023 (ordered by total) with their 10-year average CO$_2$ per person.}
+\end{table}
+\chart{1_top10_emitters.png}{Top 10 by cumulative CO$_2$ (MapReduce a), by 2014 to 2023 total (Pig), and by CO$_2$ per person in 2023.}
+\chart[0.6]{1b_pig_avg_per_person.png}{Ten-year average CO$_2$ per person for the top 10 emitters (Pig).}
+\textbf{Interpretation.} Total and per-person rankings tell different stories. China and India are large emitters because of population, but India's average of 1.8 t per person is about one-eighth of the United States (15.4 t) and under a quarter of China's (7.6 t). Saudi Arabia and the United States are the heaviest per-person emitters among the top ten. Gulf states such as Qatar and Bahrain lead per person but are small in absolute terms.
+
+\subsection{Q2. How is India's energy mix changing?}
+\begin{table}[H]\centering\small
+\begin{tabular}{@{}lrrrrr@{}}\toprule
+Share of primary energy (\%) & 1965 & 1990 & 2000 & 2010 & 2023\\\midrule
+Coal & 67.1 & 55.8 & 51.5 & 53.8 & 57.0\\
+Oil & 23.9 & 30.3 & 34.4 & 29.7 & 27.3\\
+Gas & 0.4 & 5.1 & 6.8 & 9.5 & 5.8\\
+Nuclear & 0.0 & 0.8 & 1.2 & 1.0 & 1.1\\
+Hydro & 8.6 & 8.1 & 5.8 & 4.6 & 3.4\\
+Wind & 0.0 & 0.0 & 0.1 & 0.8 & 1.9\\
+Solar & 0.0 & 0.0 & 0.0 & 0.0 & 2.6\\\midrule
+All renewables & 8.6 & 8.1 & 6.0 & 6.1 & 8.9\\
+Fossil fuels & 91.4 & 91.2 & 92.8 & 93.0 & 90.0\\\bottomrule
+\end{tabular}
+\caption{India's primary energy mix (Hive query on the ORC energy table).}
+\end{table}
+\chart{2_india_mix.png}{India: share of primary energy by source, 1965 to 2023.}
+\textbf{Interpretation.} India's mix is still about 90\% fossil. Coal fell from 67\% in 1965 to about 51\% around 2000 but has since risen again to 57\%. Oil's share peaked near 2000 and has declined. Hydro's share has shrunk because total demand grew faster than hydro capacity. Modern renewables are the real change: wind and solar together went from almost nothing in 2000 to 4.5\% in 2023, which lifted the total renewable share from 6.0\% to 8.9\%. The transition is under way but small relative to overall demand growth.
+
+\subsection{Q3. Which countries have cut CO$_2$ per person the most since 2000?}
+Countries with data in both years and more than one million people were compared (152 countries).
+\begin{table}[H]\centering\small
+\begin{tabular}{@{}rlrrrr@{}}\toprule
+\# & Country & 2000 (t) & 2023 (t) & Change (t) & Change (\%)\\\midrule
+1 & United Arab Emirates & 32.0 & 21.1 & $-10.9$ & $-34.0$\\
+2 & United States & 21.4 & 14.3 & $-7.0$ & $-33.0$\\
+3 & Kuwait & 29.0 & 22.1 & $-6.9$ & $-23.8$\\
+4 & Denmark & 10.2 & 4.6 & $-5.6$ & $-54.6$\\
+5 & Ireland & 11.9 & 6.4 & $-5.5$ & $-46.1$\\
+6 & Finland & 11.0 & 5.7 & $-5.3$ & $-48.3$\\
+7 & United Kingdom & 9.6 & 4.5 & $-5.2$ & $-53.6$\\
+8 & Belgium & 12.4 & 7.2 & $-5.2$ & $-41.6$\\
+9 & Czechia & 12.4 & 7.7 & $-4.7$ & $-38.1$\\
+10 & Estonia & 11.1 & 6.4 & $-4.7$ & $-42.2$\\\bottomrule
+\end{tabular}
+\caption{Largest absolute reductions in CO$_2$ per person, 2000 to 2023.}
+\end{table}
+\chart{3_pc_cuts_since_2000.png}{Largest reductions in CO$_2$ per person since 2000, absolute (left) and percentage (right).}
+\textbf{Interpretation.} In absolute terms, the biggest drops come from countries that started very high (UAE, United States, Kuwait). In percentage terms the leaders are Gabon ($-64\%$), Syria ($-63\%$), Denmark ($-55\%$), the United Kingdom ($-54\%$) and Finland ($-48\%$). Denmark, the UK and Finland combine large cuts with wealth, consistent with coal phase-outs and wind expansion (see Q5 and the renewable ranking below). The Gabon and Syria figures reflect small economies and, for Syria, conflict, not a clean-energy transition. For comparison, India's CO$_2$ per person rose from 0.9 t to 2.1 t and China's from 2.9 t to 8.6 t over the same period.
+
+\subsection{Q4. What is the relation between GDP per person and CO$_2$ per person?}
+GDP per person was computed as \texttt{gdp/population} and compared with CO$_2$ per person for countries above one million people, using Hive's \texttt{corr()}. GDP data in the dataset ends in 2022.
+\begin{table}[H]\centering\small
+\begin{tabular}{@{}rrrr@{}}\toprule
+Year & Countries & Pearson $r$ (linear) & Pearson $r$ (log-log)\\\midrule
+2000 & 148 & 0.80 & 0.92\\
+2010 & 152 & 0.82 & 0.94\\
+2019 & 153 & 0.77 & 0.92\\
+2022 & 153 & 0.76 & 0.91\\\bottomrule
+\end{tabular}
+\caption{Correlation between GDP per person and CO$_2$ per person (Hive).}
+\end{table}
+\chart[0.8]{4_gdp_vs_co2.png}{GDP per person versus CO$_2$ per person, 2022, log-log scale. Marker size reflects population.}
+\textbf{Interpretation.} The relationship is strongly positive and stable over two decades. It is close to a straight line on log-log axes (slope about 1.05 in 2022), meaning CO$_2$ per person grows roughly in proportion to income across countries. The linear coefficient is lower because the relationship is multiplicative and because of outliers: oil exporters such as Qatar sit far above the line, while countries with clean grids (hydro or nuclear) sit below it. Correlation across countries does not show that growth must raise emissions; the decline in rich countries in Q3 shows the two can decouple.
+
+\subsection{Q5. Which countries get the highest share of electricity from renewables?}
+\begin{table}[H]\centering\small
+\begin{tabular}{@{}rlr@{\hspace{1.5cm}}rlr@{}}\toprule
+\# & Country (all) & \% & \# & Country (pop.\ $>$10M) & \%\\\midrule
+1 & Ethiopia & 100.0 & 1 & DR Congo & 100.0\\
+2 & Central African Rep. & 100.0 & 2 & Ethiopia & 100.0\\
+3 & Bhutan & 100.0 & 3 & Nepal & 100.0\\
+4 & Albania & 100.0 & 4 & Uganda & 97.1\\
+5 & DR Congo & 100.0 & 5 & Malawi & 95.6\\
+6 & Nepal & 100.0 & 6 & Tajikistan & 94.2\\
+7 & Iceland & 100.0 & 7 & Venezuela & 90.3\\
+8 & Paraguay & 100.0 & 8 & Kenya & 89.8\\
+9 & Costa Rica & 99.9 & 9 & Zambia & 89.0\\
+10 & Norway & 98.5 & 10 & Brazil & 89.0\\\bottomrule
+\end{tabular}
+\caption{Renewable share of electricity in 2023. Left: all countries (ties at 100\%). Right: countries above 10 million people.}
+\end{table}
+\chart{5_renewable_electricity.png}{Countries with the highest renewable share of electricity, 2023.}
+\textbf{Interpretation.} The top of the list is dominated by countries with abundant hydropower (Ethiopia, Nepal, Bhutan, DR Congo, Paraguay, Norway) or geothermal (Iceland). Many are low-income countries with small grids, so a 100\% renewable share reflects a few large dams, not necessarily high consumption. Among large economies, Brazil is the standout at about 89\%.
+
+\subsection{Rankings produced in Hive}
+\textbf{Renewable share growth since 2000.} Of 79 countries with renewable-share data in both years, the largest gains in the renewable share of primary energy are in Europe.
+\begin{table}[H]\centering\small
+\begin{tabular}{@{}rlrrr@{}}\toprule
+Rank & Country & 2000 (\%) & 2023 (\%) & Gain (pp)\\\midrule
+1 & Denmark & 6.8 & 40.9 & 34.2\\
+2 & Portugal & 12.4 & 34.7 & 22.3\\
+3 & Germany & 2.7 & 23.6 & 20.9\\
+4 & Ireland & 1.9 & 21.8 & 19.9\\
+5 & United Kingdom & 1.1 & 20.0 & 18.9\\
+6 & Spain & 6.6 & 24.8 & 18.2\\
+7 & Greece & 3.1 & 20.8 & 17.7\\
+8 & Lithuania & 1.2 & 18.7 & 17.5\\
+9 & Finland & 19.2 & 35.9 & 16.7\\
+10 & Sweden & 36.7 & 52.5 & 15.8\\\bottomrule
+\end{tabular}
+\caption{Top 10 gains in renewable share of primary energy, 2000 to 2023. China ranks 25th (+10.2 pp) and India 50th (+2.8 pp).}
+\end{table}
+This ranking agrees with Q3: Denmark, the UK, Finland and Ireland appear in both the biggest renewable gains and the biggest CO$_2$ per person cuts. The second ranking, CO$_2$ per person by year (\texttt{rank\_pc\_by\_year}), is stored as a Hive view; for recent years it is led by Qatar, Bahrain, Kuwait and the UAE. An outlier appears in 1991, when Kuwait reaches about 365 t per person because of the oil-well fires during the Gulf War; this is genuine data, not an error.
+
+\subsection{CO$_2$ per unit of energy (MapReduce b)}
+Job (b) yields CO$_2$ intensity of primary energy for 9{,}806 country-years. For 2023 the values are: Norway 0.07 kg/kWh, United States 0.19, China 0.26 and India 0.28. Low values indicate cleaner energy supplies (Norway's is hydro-dominated), while higher values indicate a coal-heavy supply.
+
+\section{Verification and Limitations}
+\begin{itemize}
+\item \textbf{Verification.} MapReduce (a) totals for all 220 countries and the Pig top ten were recomputed independently in pandas and matched.
+\item \textbf{Territorial emissions.} OWID \texttt{co2} counts fossil fuels and cement produced within each country's borders; it does not adjust for imported goods (consumption-based emissions).
+\item \textbf{Recent years.} CO$_2$ values for 2025 are preliminary estimates, and energy data is incomplete after 2023, so 2023 is used as the common latest year.
+\item \textbf{Population filter.} Per-person rankings exclude countries below one million people (Q1, Q3, Q4); including them would let micro-states dominate.
+\item \textbf{Shares of primary energy} use the substitution method of the source data, so non-fossil sources are valued at the fossil input they would replace.
+\item \textbf{Single-node cluster.} The pseudo-distributed setup shows correct operation but not the performance behaviour of a multi-node cluster; the dataset is small (about 24 MB).
+\end{itemize}
+
+\section{Conclusion}
+The Hadoop pipeline processed both datasets end to end: ORC storage in HDFS, two MapReduce jobs, a Pig filter-and-aggregate script and partitioned Hive tables with window-function rankings. The analysis shows that absolute and per-person emissions rank countries very differently, that India has low per-person emissions but a coal-heavy mix that has not yet shifted much, that rich European countries have cut emissions per person by about half since 2000 while expanding renewables, that income and emissions per person are strongly linked across countries, and that hydropower explains the highest renewable electricity shares. Future work could add consumption-based emissions, per-fuel CO$_2$ breakdowns, and a multi-node cluster.
+
+\section*{References}
+\begin{enumerate}\small
+\item Our World in Data, CO$_2$ and Greenhouse Gas Emissions dataset. \url{https://github.com/owid/co2-data}
+\item Our World in Data, Energy dataset. \url{https://github.com/owid/energy-data}
+\item Apache Hadoop, Apache Pig and Apache Hive documentation. \url{https://hadoop.apache.org}, \url{https://pig.apache.org}, \url{https://hive.apache.org}
+\end{enumerate}
+
+\appendix
+\section{Source Code}\label{app:code}
+The full code is submitted separately (\texttt{n7\_docker.zip}); key parts are listed here.
+\subsection{MapReduce (a): total CO$_2$ per country}
+\begin{lstlisting}[language=Python]
+# mapper_a.py
+import sys
+for l in sys.stdin:
+    f = l.rstrip("\n").split(",")
+    if f[2] and not f[2].startswith("OWID") and f[5]:
+        print(f"{f[0]}\t{f[5]}")
+
+# reducer_a.py
+import sys
+cur, tot = None, 0.0
+for l in sys.stdin:
+    k, v = l.strip().split("\t")
+    if k != cur:
+        if cur: print(f"{cur}\t{tot:.2f}")
+        cur, tot = k, 0.0
+    tot += float(v)
+if cur: print(f"{cur}\t{tot:.2f}")
+\end{lstlisting}
+\subsection{MapReduce (b): reduce-side join}
+\begin{lstlisting}[language=Python]
+# mapper_b.py
+import sys, os
+src = "C" if "co2" in os.environ.get("mapreduce_map_input_file",
+                                    os.environ.get("map_input_file","")) else "E"
+for l in sys.stdin:
+    f = l.rstrip("\n").split(",")
+    if not f[2] or f[2].startswith("OWID"): continue
+    val = f[5] if src=="C" else f[3]
+    if val: print(f"{f[0]}|{f[1]}\t{src}:{val}")
+
+# reducer_b.py
+import sys
+def flush(k, c, e):
+    if k and c is not None and e: print(f"{k}\t{c/e:.4f}")  # kg CO2 per kWh
+cur=c=e=None
+for l in sys.stdin:
+    k, v = l.strip().split("\t")
+    if k != cur:
+        flush(cur, c, e); cur, c, e = k, None, None
+    t, x = v.split(":"); x = float(x)
+    if t=="C": c = x
+    else: e = x
+flush(cur, c, e)
+\end{lstlisting}
+\subsection{Pig}
+\begin{lstlisting}
+c = LOAD '/n7/raw/co2/co2.csv' USING PigStorage(',') AS
+    (country:chararray, year:int, iso:chararray, pop:double,
+     gdp:double, co2:double, pc:double);
+f = FILTER c BY iso IS NOT NULL AND iso != '' AND NOT (iso MATCHES 'OWID.*');
+r = FILTER f BY year >= 2014 AND year <= 2023 AND co2 IS NOT NULL AND pc IS NOT NULL;
+g = GROUP r BY country;
+s = FOREACH g GENERATE group AS country, SUM(r.co2) AS total_co2_mt,
+                       AVG(r.pc) AS avg_co2_per_person_t;
+o = ORDER s BY total_co2_mt DESC;
+top10 = LIMIT o 10;
+STORE top10 INTO '/n7/out/pig_top10' USING PigStorage(',');
+\end{lstlisting}
+\subsection{Hive (core statements)}
+\begin{lstlisting}[language=SQL]
+CREATE EXTERNAL TABLE co2_csv(country STRING, year INT, iso_code STRING,
+  population DOUBLE, gdp DOUBLE, co2 DOUBLE, co2_per_capita DOUBLE)
+ROW FORMAT DELIMITED FIELDS TERMINATED BY ',' LOCATION '/n7/raw/co2/';
+CREATE TABLE co2_orc    STORED AS ORC AS SELECT * FROM co2_csv;
+CREATE TABLE energy_orc STORED AS ORC AS SELECT * FROM energy_csv;
+
+CREATE EXTERNAL TABLE joined_dec (...) PARTITIONED BY (decade INT)
+STORED AS ORC LOCATION '/n7/hive/joined_dec';
+INSERT OVERWRITE TABLE joined_dec PARTITION(decade)
+SELECT c.country, c.year, ..., CAST(floor(c.year/10)*10 AS INT)
+FROM co2_orc c JOIN energy_orc e ON c.country=e.country AND c.year=e.year
+WHERE c.iso_code IS NOT NULL AND c.iso_code<>'' AND c.iso_code NOT LIKE 'OWID%';
+
+CREATE VIEW rank_ren_gain AS
+WITH a AS (SELECT country, ren_share_energy v FROM joined_dec WHERE year=2000),
+     b AS (SELECT country, ren_share_energy v FROM joined_dec WHERE year=2023)
+SELECT b.country, a.v r2000, b.v r2023, b.v-a.v gain,
+       RANK() OVER (ORDER BY b.v-a.v DESC) rnk
+FROM a JOIN b ON a.country=b.country
+WHERE a.v IS NOT NULL AND b.v IS NOT NULL;
+
+CREATE VIEW rank_pc_by_year AS
+SELECT year, country, co2_per_capita,
+       RANK() OVER (PARTITION BY year ORDER BY co2_per_capita DESC) rnk
+FROM joined_dec WHERE co2_per_capita IS NOT NULL;
+\end{lstlisting}
+
+\section{How to Reproduce}
+\begin{lstlisting}[language=bash]
+unzip n7_docker.zip && cd n7_docker
+docker compose up --build      # runs the full pipeline
+# results: output/results, charts: output/charts, logs: output/logs
+# HDFS UI: http://localhost:50070    YARN UI: http://localhost:8088
+\end{lstlisting}
+\end{document}
